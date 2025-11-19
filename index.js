@@ -1,32 +1,21 @@
-const { ethers } = require('ethers');
-const EventListener = require('./eventListener');
+const APIPoller = require('./apiPoller');
 const { createAPI } = require('./api');
 const tokenStore = require('./tokenStore');
 
 require('dotenv').config();
 
-const INFURA_URL = process.env.INFURA_URL_BASE;
 const API_PORT = process.env.API_PORT || 3000;
 const POLL_INTERVAL_MS = parseInt(process.env.POLL_INTERVAL_MS) || 300000;
+const LOOKBACK_MINUTES = parseInt(process.env.LOOKBACK_MINUTES) || 15;
 
 async function main() {
   try {
     console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-    console.log('   CLANKER TRACKER');
+    console.log('   CLANKER TRACKER (API-based)');
     console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
-    if (!INFURA_URL) {
-      throw new Error('INFURA_URL_BASE not set in .env file');
-    }
-
-    const provider = new ethers.JsonRpcProvider(INFURA_URL);
-
-    console.log('🔗 Connecting to Base network...');
-    const network = await provider.getNetwork();
-    console.log(`✅ Connected to chain ID: ${network.chainId}\n`);
-
-    const eventListener = new EventListener(provider, POLL_INTERVAL_MS);
-    await eventListener.startListening();
+    const apiPoller = new APIPoller(POLL_INTERVAL_MS, LOOKBACK_MINUTES);
+    await apiPoller.startPolling();
 
     console.log('');
     createAPI(API_PORT);
@@ -41,7 +30,7 @@ async function main() {
 
     process.on('SIGINT', () => {
       console.log('\n\n🛑 Shutting down gracefully...');
-      eventListener.stopListening();
+      apiPoller.stopPolling();
       process.exit(0);
     });
 

@@ -1,7 +1,7 @@
 {
   "name": "clanker-tracker",
   "version": "1.0.0",
-  "description": "Real-time tracker for newly deployed Clanker tokens on Base blockchain",
+  "description": "Real-time tracker for newly deployed Clanker tokens using Clanker API",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
@@ -11,7 +11,6 @@
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "ethers": "^6.13.5",
     "axios": "^1.9.0",
     "dotenv": "^16.4.7",
     "express": "^4.18.2"

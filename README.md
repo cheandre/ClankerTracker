@@ -1,13 +1,14 @@
 # Clanker Tracker
 
-Real-time tracking service for newly deployed Clanker tokens on Base blockchain.
+Real-time tracking service for newly deployed Clanker tokens using the official Clanker API.
 
 ## Features
 
-- Monitors Clanker Factory contract for new token deployments
-- Polls blockchain every 5 minutes for new tokens
+- Polls Clanker API every 5 minutes for new token deployments
+- Automatic pagination to fetch all tokens in time window
 - In-memory storage for fast retrieval
-- REST API to query recent tokens
+- Includes market data (price, liquidity, volume)
+- REST API to query, search, and filter tokens
 - Automatic cleanup of old token data (24h retention)
 
 ## Setup
@@ -22,11 +23,11 @@ npm install
 cp .env.example .env
 ```
 
-3. Configure your `.env`:
+3. Configure your `.env` (optional, defaults work fine):
 ```env
-INFURA_URL_BASE=https://base-mainnet.infura.io/v3/YOUR_INFURA_PROJECT_ID
 API_PORT=3000
 POLL_INTERVAL_MS=300000
+LOOKBACK_MINUTES=15
 ```
 
 ## Usage
@@ -35,6 +36,12 @@ Start the tracker:
 ```bash
 npm start
 ```
+
+The tracker will:
+1. Fetch all tokens from the last 15 minutes on startup
+2. Poll every 5 minutes for new tokens
+3. Store full token data including market metrics
+4. Expose REST API on port 3000
 
 ## API Endpoints
 
@@ -54,44 +61,112 @@ Example: `GET http://localhost:3000/tokens/recent/15`
 GET http://localhost:3000/tokens/all
 ```
 
+### Search Tokens
+```bash
+GET http://localhost:3000/tokens/search/:query
+```
+Example: `GET http://localhost:3000/tokens/search/bitcoin`
+
+Searches by name, symbol, or contract address.
+
+### Get Token by Address
+```bash
+GET http://localhost:3000/tokens/address/:address
+```
+Example: `GET http://localhost:3000/tokens/address/0x...`
+
 ### Get Statistics
 ```bash
 GET http://localhost:3000/stats
 ```
 
-## Response Format
-
+Returns:
 ```json
 {
-  "count": 5,
-  "minutes": 15,
-  "tokens": [
-    {
-      "timestamp": "2025-01-19T12:00:00.000Z",
-      "blockNumber": 12345678,
-      "transactionHash": "0x...",
-      "name": "Token Name",
-      "symbol": "SYMBOL",
-      "tokenAddress": "0x...",
-      "deployer": "0x...",
-      "supply": "1000000000000000000000000",
-      "fid": "12345",
-      "positionId": "67890"
-    }
-  ]
+  "total": 500,
+  "last15min": 10,
+  "last1hour": 45,
+  "last24hours": 480,
+  "withMarketData": 480
 }
 ```
 
+## Token Data Structure
+
+Each token includes:
+
+### Core Info
+- `contract_address` - Token contract address
+- `name` - Token name
+- `symbol` - Token symbol/ticker
+- `type` - Token type (clanker_v4, clanker_v3_1, etc.)
+- `pair` - Paired token (WETH, DEGEN, etc.)
+- `description` - Token description
+- `img_url` - Token logo/image URL
+- `created_at` - Token creation timestamp
+
+### Market Data (if available)
+- `related.market.price` - Current price in USD
+- `related.market.market_cap` - Market capitalization
+- `related.market.liquidity` - Pool liquidity
+- `related.market.volume_24h` - 24h trading volume
+- `related.market.price_change_24h` - 24h price change %
+
+### Creator Info (if requested)
+- `related.user` - Creator profile data
+
 ## Architecture
 
-- `index.js` - Main entry point
-- `eventListener.js` - Blockchain event polling
-- `tokenStore.js` - In-memory token storage
-- `api.js` - REST API server
-- `clankerFactoryABI.json` - Contract ABI
+```
+┌─────────────────┐
+│  Clanker API    │
+│  clanker.world  │
+└────────┬────────┘
+         │
+         │ HTTP/Pagination
+         ↓
+┌─────────────────┐
+│   clankerAPI    │  ← API client with auto-pagination
+└────────┬────────┘
+         │
+         ↓
+┌─────────────────┐
+│   apiPoller     │  ← Polls every 5min, tracks last seen
+└────────┬────────┘
+         │
+         ↓
+┌─────────────────┐
+│   tokenStore    │  ← In-memory storage
+└────────┬────────┘
+         │
+         ↓
+┌─────────────────┐
+│   REST API      │  ← Express endpoints
+└─────────────────┘
+```
 
 ## Configuration
 
-- **INFURA_URL_BASE**: Your Infura endpoint for Base network
-- **API_PORT**: Port for the API server (default: 3000)
+- **API_PORT**: Port for the REST API server (default: 3000)
 - **POLL_INTERVAL_MS**: Polling interval in milliseconds (default: 300000 = 5 minutes)
+- **LOOKBACK_MINUTES**: Time window to fetch on each poll (default: 15 minutes)
+
+## Testing
+
+Run tests:
+```bash
+npm test
+```
+
+Tests include:
+- Clanker API client (fetch, pagination, search)
+- Token store (add, query, search, cleanup)
+
+## Why API-based?
+
+vs. Direct blockchain monitoring:
+- ✅ **Simpler** - No RPC provider, no event parsing
+- ✅ **Richer data** - Market metrics, user profiles included
+- ✅ **More reliable** - No rate limits, maintained by Clanker
+- ✅ **Better features** - Built-in search, filtering, pagination
+- ✅ **Lower latency** - Clanker indexes in real-time

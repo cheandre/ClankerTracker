@@ -43,17 +43,47 @@ function createAPI(port = 3000) {
     }
   });
 
-  app.get('/stats', (req, res) => {
+  app.get('/tokens/search/:query', (req, res) => {
     try {
-      const totalTokens = tokenStore.getTokenCount();
-      const last15min = tokenStore.getRecentTokens(15).length;
-      const last1hour = tokenStore.getRecentTokens(60).length;
+      const query = req.params.query;
+
+      if (!query || query.length < 2) {
+        return res.status(400).json({ error: 'Query must be at least 2 characters' });
+      }
+
+      const tokens = tokenStore.searchTokens(query);
 
       res.json({
-        totalTokens,
-        last15min,
-        last1hour
+        count: tokens.length,
+        query: query,
+        tokens: tokens
       });
+
+    } catch (error) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get('/tokens/address/:address', (req, res) => {
+    try {
+      const address = req.params.address;
+      const token = tokenStore.getTokenByAddress(address);
+
+      if (!token) {
+        return res.status(404).json({ error: 'Token not found' });
+      }
+
+      res.json(token);
+
+    } catch (error) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get('/stats', (req, res) => {
+    try {
+      const stats = tokenStore.getStats();
+      res.json(stats);
 
     } catch (error) {
       res.status(500).json({ error: error.message });
@@ -65,6 +95,8 @@ function createAPI(port = 3000) {
     console.log(`   GET /health - Health check`);
     console.log(`   GET /tokens/recent/:minutes - Get tokens from last X minutes`);
     console.log(`   GET /tokens/all - Get all tracked tokens`);
+    console.log(`   GET /tokens/search/:query - Search tokens by name/symbol/address`);
+    console.log(`   GET /tokens/address/:address - Get token by contract address`);
     console.log(`   GET /stats - Get tracking statistics`);
   });
 
